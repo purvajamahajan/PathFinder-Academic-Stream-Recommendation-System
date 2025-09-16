@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>PathFinder — Academic Stream Selector</title>
+  <style>
+    :root{
+      --bg:#f7f8fb;
+      --card:#ffffff;
+      --accent:#2b7a78;
+      --muted:#6b7280;
+      --btn:#2563eb;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial;
+      background:var(--bg);
+      color:#111827;
+    }
+    .container{max-width:760px;margin:36px auto;padding:18px}
+    header{text-align:center;margin-bottom:18px}
+    h1{margin:0;font-size:28px;color:var(--accent)}
+    .tagline{margin:6px 0 0;color:var(--muted)}
+    .card{background:var(--card);padding:18px;border-radius:12px;box-shadow:0 6px 18px rgba(16,24,40,0.06);margin-bottom:14px}
+    .hidden{display:none}
+    .btn{background:var(--btn);border:none;color:white;padding:8px 14px;border-radius:8px;cursor:pointer;font-weight:600}
+    .btn.secondary{background:transparent;color:var(--muted);border:1px solid #e5e7eb}
+    .actions{display:flex;gap:8px;justify-content:flex-end;margin-top:12px}
+    .question{padding:12px 0;border-bottom:1px dashed #eef2f7}
+    .question h3{margin:0 0 8px;font-size:16px}
+    .options{display:flex;flex-direction:column;gap:8px}
+    .option{display:flex;align-items:center;gap:8px}
+    .option input[type="radio"]{width:18px;height:18px}
+    footer{text-align:center;color:var(--muted);margin-top:10px;font-size:13px}
+    .result-badge{display:inline-block;padding:8px 12px;border-radius:999px;font-weight:700;margin-top:8px;background:#e5e7eb}
+  </style>
+</head>
+<body>
+  <main class="container">
+    <header>
+      <h1>PathFinder</h1>
+      <p class="tagline">Find the right academic stream based on your interests & skills</p>
+    </header>
+
+    <section id="intro" class="card">
+      <h2>How it works</h2>
+      <p>Answer a short quiz about your interests and skills. The result recommends a suitable academic stream: <strong>Science</strong>, <strong>Commerce</strong>, or <strong>Arts</strong>.</p>
+      <button id="startBtn" class="btn">Start Quiz</button>
+    </section>
+
+    <section id="quiz" class="card hidden">
+      <h2>Quiz</h2>
+      <form id="quizForm">
+        <div id="questions"></div>
+        <div class="actions">
+          <button type="button" id="prevBtn" class="btn secondary">Previous</button>
+          <button type="button" id="nextBtn" class="btn">Next</button>
+        </div>
+      </form>
+    </section>
+
+    <section id="result" class="card hidden">
+      <h2>Recommendation</h2>
+      <div id="resultSummary"></div>
+      <div id="resultDetails"></div>
+      <button id="retryBtn" class="btn secondary">Retake Quiz</button>
+    </section>
+
+    <footer>
+      <small>Made with ❤️ — PathFinder</small>
+    </footer>
+  </main>
+
+  <script>
+    const questions = [
+      { q:"Do you enjoy solving math and science problems?", map:{Science:1} },
+      { q:"Do you like reading about business, money, or markets?", map:{Commerce:1} },
+      { q:"Do you enjoy creative writing, arts, or history?", map:{Arts:1} },
+      { q:"Are you interested in experiments or lab work?", map:{Science:1} },
+      { q:"Do you enjoy working with numbers and spreadsheets?", map:{Commerce:1} },
+      { q:"Do you prefer reading books and discussing ideas?", map:{Arts:1} },
+      { q:"Do you like technical projects (coding, robotics)?", map:{Science:1} },
+      { q:"Are you curious about markets, entrepreneurship, or economics?", map:{Commerce:1} }
+    ];
+    const options = ["Not at all","Sometimes","Often","Always"];
+    const weights = [0,1,2,3];
+    let currentIndex = 0;
+    const answers = new Array(questions.length).fill(null);
+
+    const intro = document.getElementById("intro");
+    const quiz = document.getElementById("quiz");
+    const result = document.getElementById("result");
+    const questionsDiv = document.getElementById("questions");
+    const prevBtn = document.getElementById("prevBtn");
+    const nextBtn = document.getElementById("nextBtn");
+    const startBtn = document.getElementById("startBtn");
+    const resultSummary = document.getElementById("resultSummary");
+    const resultDetails = document.getElementById("resultDetails");
+    const retryBtn = document.getElementById("retryBtn");
+
+    function renderQuestions(){
+      questionsDiv.innerHTML="";
+      questions.forEach((item,idx)=>{
+        const div=document.createElement("div");
+        div.className="question";
+        div.innerHTML=`<h3>Q${idx+1}. ${item.q}</h3>`;
+        const opts=document.createElement("div");
+        opts.className="options";
+        options.forEach((opt,oi)=>{
+          const label=document.createElement("label");
+          label.className="option";
+          const input=document.createElement("input");
+          input.type="radio";input.name=`q${idx}`;input.value=oi;
+          input.checked=(answers[idx]===oi);
+          input.addEventListener("change",e=>answers[idx]=parseInt(e.target.value,10));
+          label.appendChild(input);
+          label.appendChild(document.createTextNode(opt));
+          opts.appendChild(label);
+        });
+        div.appendChild(opts);
+        questionsDiv.appendChild(div);
+      });
+      showQuestion(currentIndex);
+    }
+
+    function showQuestion(i){
+      const all=document.querySelectorAll(".question");
+      all.forEach((el,idx)=>el.style.display=(idx===i?"block":"none"));
+      prevBtn.style.display=(i===0?"none":"inline-block");
+      nextBtn.textContent=(i===questions.length-1?"Submit":"Next");
+    }
+
+    function showResult(){
+      quiz.classList.add("hidden");
+      result.classList.remove("hidden");
+      const scores={Science:0,Commerce:0,Arts:0};
+      for(let i=0;i<questions.length;i++){
+        const ans=answers[i]??0;
+        const weight=weights[ans];
+        for(const k in questions[i].map){scores[k]+=questions[i].map[k]*weight;}
+      }
+      const top=Object.entries(scores).sort((a,b)=>b[1]-a[1])[0][0];
+      resultSummary.innerHTML=`<p>Top Recommendation: <span class="result-badge">${top}</span></p>`;
+      resultDetails.innerHTML=`<p>Scores → Science: ${scores.Science}, Commerce: ${scores.Commerce}, Arts: ${scores.Arts}</p>`;
+    }
+
+    startBtn.addEventListener("click",()=>{intro.classList.add("hidden");quiz.classList.remove("hidden");renderQuestions();});
+    prevBtn.addEventListener("click",()=>{if(currentIndex>0){currentIndex--;showQuestion(currentIndex);}});
+    nextBtn.addEventListener("click",()=>{
+      if(answers[currentIndex]===null){alert("Please answer this question");return;}
+      if(currentIndex<questions.length-1){currentIndex++;showQuestion(currentIndex);}
+      else showResult();
+    });
+    retryBtn.addEventListener("click",()=>{answers.fill(null);currentIndex=0;result.classList.add("hidden");intro.classList.remove("hidden");});
+  </script>
+</body>
+</html>
